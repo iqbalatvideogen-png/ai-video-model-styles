@@ -1,0 +1,58 @@
+1
+00:00:00,300 --> 00:00:04,300
+This skill writes video-model prompts.
+These cards are drawn in code.
+
+2
+00:00:04,600 --> 00:00:08,000
+Classic Ink: one line figure,
+one canvas colour, graphic metaphors.
+
+3
+00:00:08,100 --> 00:00:10,900
+Each card shows an excerpt
+of the look's frozen style block.
+
+4
+00:00:11,100 --> 00:00:14,400
+Rubber Hose 1930s: a springy hero
+in hand-inked period sets.
+
+5
+00:00:14,500 --> 00:00:17,400
+The shot prompt times each beat:
+anticipation, contact, reaction.
+
+6
+00:00:17,600 --> 00:00:20,900
+Amber Noir: warm practical light,
+deep shadow, slow pushes.
+
+7
+00:00:21,000 --> 00:00:23,900
+Reveals use shadow
+before the object.
+
+8
+00:00:24,100 --> 00:00:27,400
+Voxel Sandbox: a block-built world
+with mechanisms that move on contact.
+
+9
+00:00:27,500 --> 00:00:30,400
+Two action blocks per clip,
+ending on proof of completion.
+
+10
+00:00:30,600 --> 00:00:34,000
+Paper Stop-Motion: cardstock puppets
+in a tabletop diorama.
+
+11
+00:00:34,100 --> 00:00:36,900
+Five of the ten looks in the kit.
+
+12
+00:00:37,100 --> 00:00:41,700
+To get real clips, run the prompt package
+on a video model, with your credits.

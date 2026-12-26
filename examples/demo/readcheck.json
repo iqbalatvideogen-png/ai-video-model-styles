@@ -1,0 +1,26 @@
+{
+  "scene": "skills/ai-video-model-styles/examples/demo/demo.html",
+  "passed": true,
+  "aspects": {
+    "16:9": {
+      "passed": true,
+      "duration": 42.0,
+      "samples": [
+        2.1,
+        6.3,
+        10.5,
+        14.7,
+        18.9,
+        23.1,
+        27.3,
+        31.5,
+        35.7,
+        39.9
+      ],
+      "text_boxes_checked": 76,
+      "min_pixel_std": 31.42,
+      "max_motion": 58.786,
+      "issues": []
+    }
+  }
+}

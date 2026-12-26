@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI video model styles: a code-drawn look book</title>
+<style>
+  html, body { margin: 0; background: #111; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100vw; max-height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+// Look book film (42 s, 16:9). NOT model output: every picture here is drawn in Canvas2D code as an
+// illustrated reference card. Real clips in these looks need a video model, credits and the prompt package.
+// Picture only; captions come from cc.srt. Each card pairs a code illustration with excerpts of the look's
+// frozen style block and a timed shot prompt from templates/style-blocks.md.
+//  0-4.5 hook: five cards deal in, with the statement that these are illustrations
+//  4.5-37 five cards, 6.5 s each: Classic Ink (dark), Rubber Hose 1930s, Amber Noir, Voxel Sandbox, Paper Stop-Motion
+//  37-42 end: the five cards and the statement again
+(function () {
+  const Q = new URLSearchParams(location.search);
+  const CAPTURE = Q.get('capture') === '1';
+  const W = 1920, H = 1080, FPS = 30, DURATION = 42;
+  const stage = document.getElementById('stage'); stage.width = W; stage.height = H;
+  const ctx = stage.getContext('2d');
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const easeOut = k => 1 - Math.pow(1 - k, 3);
+  const back = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function line(pts, w, c) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+  function disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  const PW = 960, PH = 690;                     // illustration panel size (panel coordinates)
+
+  // a generic stick figure: hip [x,y], step phase, colours, head style
+  function stick(x, y, ph, o) {
+    const c = o.c || '#fff', w = o.w || 6, sw = Math.sin(ph) * (o.stride || 0.5);
+    const hip = [x, y - 90], neck = [x + (o.lean || 0) * 30, y - 170];
+    line([hip, [x + Math.sin(sw) * 50, y - 45], [x + Math.sin(sw) * 70, y]], w, c);
+    line([hip, [x - Math.sin(sw) * 50, y - 45], [x - Math.sin(sw) * 70, y]], w, c);
+    line([hip, neck], w, c);
+    const hands = o.hands || [[neck[0] + 40 * Math.sin(-sw) + 10, y - 95], [neck[0] - 40 * Math.sin(-sw) - 10, y - 95]];
+    hands.forEach(h => line([neck, [lerp(neck[0], h[0], 0.5) + (o.elbow || 0), lerp(neck[1], h[1], 0.5) + 10], h], w, c));
+    return { neck, head: [neck[0], neck[1] - 30], hands };
+  }
+
+  // ---------- 1. Classic Ink (dark): the wall becomes a bridge ----------
+  function inkDark(u) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, PW, PH);
+    const G = 520, gapX0 = 520, gapX1 = 700;
+    line([[0, G], [gapX0, G]], 6, '#fff'); line([[gapX1, G], [PW, G]], 6, '#fff');
+    const tip = ease(seg(u, 2.6, 3.6));
+    // the wall: a tall white-outlined slab hinged at its foot on the gap's near edge, tips into a bridge
+    ctx.save(); ctx.translate(gapX0, G); ctx.rotate(tip * Math.PI / 2);
+    ctx.fillStyle = tip > 0.6 ? '#29c6e8' : 'rgba(0,0,0,0)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.rect(-12, -186, 24, 186); if (tip > 0.6) ctx.fill(); ctx.stroke(); ctx.restore();
+    let x, push = 0;
+    if (u < 2.2) x = lerp(140, 470, ease(seg(u, 0.2, 2.2))); else if (u < 3.8) { x = 470; push = 1; } else x = lerp(470, 860, ease(seg(u, 3.9, 6.0)));
+    const walking = (u > 0.2 && u < 2.2) || u > 3.9;
+    const f = stick(x, G, walking ? u * 7 : 0, { c: '#fff', w: 7, stride: walking ? 0.5 : 0.1, lean: push * 0.5, hands: push ? [[x + 40, G - 150], [x + 36, G - 120]] : null });
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(f.head[0], f.head[1], 28, 0, Math.PI * 2); ctx.stroke();
+    if (u > 3.6 && u < 4.4) { ctx.strokeStyle = '#29c6e8'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(610, G, 30 + i * 22 + (u - 3.6) * 60, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
+  }
+  // ---------- 2. Rubber Hose 1930s: the umbrella misbehaves ----------
+  function rubberHose(u) {
+    ctx.fillStyle = '#a9b69a'; ctx.fillRect(0, 0, PW, PH);
+    ctx.fillStyle = '#cfcac0'; ctx.fillRect(0, 0, PW, 470);
+    ctx.strokeStyle = '#2b2620'; ctx.lineWidth = 3;
+    for (let y = 40; y < 470; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(PW, y + 2); ctx.stroke(); }
+    ctx.fillStyle = '#8f8a7c'; ctx.fillRect(700, 170, 150, 300); ctx.lineWidth = 5; ctx.strokeRect(700, 170, 150, 300); disc(830, 330, 7, '#9e4a3a');
+    ctx.fillStyle = '#b9b2a2'; ctx.fillRect(0, 470, PW, PH - 470); line([[0, 470], [PW, 472]], 5, '#2b2620');
+    const rain = u > 2.4;
+    if (rain) { ctx.strokeStyle = 'rgba(60,70,80,0.5)'; ctx.lineWidth = 3; for (let i = 0; i < 40; i++) { const rx = (i * 97) % PW, ry = ((i * 53) + u * 900) % PH; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + 26); ctx.stroke(); } }
+    const x = lerp(120, 420, ease(seg(u, 0.1, 2.2))), G = 610, bounce = Math.abs(Math.sin(u * 7)) * (u < 2.2 ? 16 : 0);
+    const hip = [x, G - 110 - bounce], neck = [x, G - 220 - bounce];
+    const sw = u < 2.2 ? Math.sin(u * 7) : 0;
+    // springy legs and arms as single curved hoses
+    const hose = (a, c, b) => { ctx.strokeStyle = '#111'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]); ctx.stroke(); };
+    hose(hip, [x + 30 * sw + 20, G - 50], [x + 60 * sw, G]); hose(hip, [x - 30 * sw - 20, G - 50], [x - 60 * sw, G]);
+    [[x + 60 * sw - 8, G + 4], [x - 60 * sw - 8, G + 4]].forEach(([fx, fy]) => { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(fx + 10, fy - 6, 22, 11, 0, 0, Math.PI * 2); ctx.fill(); });
+    line([hip, neck], 6, '#111');
+    const open = u < 2.4 ? 0 : back(seg(u, 2.4, 2.9)), flip = ease(seg(u, 3.6, 4.0));
+    const umbH = [x + 70, neck[1] + 10 - 60 * clamp(open)];
+    hose(neck, [x + 60, neck[1] + 50], umbH); hose(neck, [x - 50, neck[1] + 60], [x - 40, neck[1] + 110]);
+    disc(umbH[0], umbH[1], 15, '#fff'); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.stroke();
+    disc(x - 40, neck[1] + 110, 15, '#fff'); ctx.stroke();
+    // umbrella: closed rod, springs open with overshoot, then flips inside out in the wind
+    const top = [umbH[0], umbH[1] - 160];
+    line([umbH, top], 5, '#111');
+    if (open > 0) {
+      const r = 120 * open, dir = lerp(1, -1, flip);
+      ctx.fillStyle = '#9e4a3a'; ctx.strokeStyle = '#111'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(top[0] - r, top[1] + 40 * (1 - dir)); ctx.quadraticCurveTo(top[0], top[1] - 90 * dir, top[0] + r, top[1] + 40 * (1 - dir)); ctx.quadraticCurveTo(top[0], top[1] + 30 * dir, top[0] - r, top[1] + 40 * (1 - dir)); ctx.fill(); ctx.stroke();
+    } else { ctx.fillStyle = '#9e4a3a'; ctx.beginPath(); ctx.ellipse(top[0], top[1] + 40, 14, 50, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    // head: flat paper-white face, two oval eyes, two hair tufts; eyes pop at the flip (the take)
+    const hc = [x, neck[1] - 52], take = seg(u, 4.0, 4.2) * (1 - seg(u, 5.2, 5.6));
+    disc(hc[0], hc[1], 52, '#fbf8ef'); ctx.strokeStyle = '#111'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(hc[0], hc[1], 52, 0, Math.PI * 2); ctx.stroke();
+    [[-16, -6], [16, -6]].forEach(([ex, ey]) => { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(hc[0] + ex, hc[1] + ey, 7 + 4 * take, 13 + 8 * take, 0, 0, Math.PI * 2); ctx.fill(); });
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hc[0] - 14, hc[1] + 26); ctx.quadraticCurveTo(hc[0], hc[1] + (take ? 46 : 34), hc[0] + 14, hc[1] + 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hc[0] - 6, hc[1] - 50); ctx.quadraticCurveTo(hc[0] - 4, hc[1] - 80, hc[0] - 22, hc[1] - 84); ctx.moveTo(hc[0] + 6, hc[1] - 50); ctx.quadraticCurveTo(hc[0] + 8, hc[1] - 82, hc[0] + 24, hc[1] - 80); ctx.stroke();
+  }
+  // ---------- 3. Amber Noir: a second shadow reaches the wall first ----------
+  function amberNoir(u) {
+    const z = 1 + 0.08 * ease(seg(u, 0, 6.5));
+    ctx.save(); ctx.translate(PW / 2, PH / 2); ctx.scale(z, z); ctx.translate(-PW / 2, -PH / 2);
+    ctx.fillStyle = '#0e1626'; ctx.fillRect(-60, -60, PW + 120, PH + 120);
+    ctx.fillStyle = '#162238'; ctx.fillRect(-60, -60, PW + 120, 480);                    // wall
+    ctx.fillStyle = '#0a101c'; ctx.fillRect(-60, 480, PW + 120, PH);                      // street
+    const lx = 300, ly = 120;
+    const g = ctx.createRadialGradient(lx, ly + 40, 10, lx, ly + 300, 420); g.addColorStop(0, 'rgba(255,176,72,0.55)'); g.addColorStop(1, 'rgba(255,176,72,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(lx - 30, ly + 30); ctx.lineTo(lx + 30, ly + 30); ctx.lineTo(lx + 330, 640); ctx.lineTo(lx - 330, 640); ctx.closePath(); ctx.fill();
+    line([[lx - 140, 640], [lx - 140, ly + 10], [lx - 10, ly + 10]], 10, '#05080f');
+    ctx.fillStyle = '#05080f'; ctx.beginPath(); ctx.moveTo(lx - 40, ly + 32); ctx.lineTo(lx + 40, ly + 32); ctx.lineTo(lx + 24, ly - 4); ctx.lineTo(lx - 24, ly - 4); ctx.fill();
+    disc(lx, ly + 34, 12, '#ffc46a');
+    // the figure under the lamp, pale trench coat, black round head, long shadow behind
+    const fx = 360, G = 600, turn = ease(seg(u, 3.6, 4.2));
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(fx - 30, G); ctx.lineTo(fx + 30, G); ctx.lineTo(fx + 380, G + 40); ctx.lineTo(fx + 300, G + 70); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d8c9a8'; ctx.beginPath(); ctx.moveTo(fx - 40, G - 230); ctx.lineTo(fx + 40, G - 230); ctx.lineTo(fx + 56, G - 70); ctx.lineTo(fx - 56, G - 70); ctx.closePath(); ctx.fill();
+    line([[fx - 20, G - 70], [fx - 24, G]], 14, '#05080f'); line([[fx + 20, G - 70], [fx + 24, G]], 14, '#05080f');
+    line([[fx, G - 230], [fx, G - 250]], 16, '#05080f');
+    disc(fx, G - 290, 42, '#05080f');
+    const eyeX = lerp(10, 24, turn); ctx.fillStyle = '#f3ead2'; ctx.fillRect(fx + eyeX - 4, G - 298, 8, 4); ctx.fillRect(fx + eyeX + 10, G - 298, 8, 4);
+    // the reveal: a second shadow creeps along the wall before anyone is seen
+    const sh = ease(seg(u, 2.4, 4.4));
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; const sx = lerp(PW + 200, 720, sh);
+    ctx.beginPath(); ctx.ellipse(sx, 200, 46, 52, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 60, 240, 120, 240);
+    ctx.restore();
+  }
+  // ---------- 4. Voxel Sandbox: lever, bridge, crossing ----------
+  function voxel(u) {
+    const B = 60;
+    ctx.fillStyle = '#8ec9ef'; ctx.fillRect(0, 0, PW, PH);
+    const cube = (cx, cy, top, side) => { ctx.fillStyle = side; ctx.fillRect(cx, cy, B, B); ctx.fillStyle = top; ctx.fillRect(cx, cy, B, 12); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; ctx.strokeRect(cx + 1, cy + 1, B - 2, B - 2); };
+    const G = 480;
+    for (let c = 0; c < 16; c++) {
+      const gap = c >= 7 && c <= 9;
+      for (let r = 0; r < 4; r++) { if (gap && r < 2) continue; cube(c * B, G + r * B, r === 0 ? '#5fb043' : '#8a5a3a', r === 0 ? '#7a5534' : r > 1 ? '#7d7d7d' : '#8a5a3a'); }
+      if (gap) { ctx.fillStyle = 'rgba(50,110,200,0.85)'; ctx.fillRect(c * B, G + 40, B, 80); }
+    }
+    // lever on the near edge block
+    const pull = ease(seg(u, 2.7, 3.1));
+    cube(6 * B, G - B, '#9a9a9a', '#7d7d7d');
+    ctx.save(); ctx.translate(6 * B + 30, G - B); ctx.rotate(lerp(-0.6, 0.6, pull)); ctx.fillStyle = '#5a3a22'; ctx.fillRect(-5, -56, 10, 56); ctx.fillStyle = '#d33'; ctx.fillRect(-10, -66, 20, 16); ctx.restore();
+    // bridge planks slide out one by one after the pull
+    for (let i = 0; i < 3; i++) { const k = ease(seg(u, 3.2 + i * 0.3, 3.5 + i * 0.3)); if (k > 0) { ctx.save(); ctx.beginPath(); ctx.rect(7 * B, 0, 3 * B, PH); ctx.clip(); cube(lerp(6 * B, (7 + i) * B, k), G, '#c89a5a', '#a87a3a'); ctx.restore(); } }
+    // cube-head figure: run, jump onto the lever block, pull, cross
+    let x, y = G, ph = 0;
+    if (u < 1.8) { x = lerp(60, 300, seg(u, 0.2, 1.8)); ph = u * 12; }
+    else if (u < 2.4) { const k = seg(u, 1.8, 2.4); x = lerp(300, 330, k); y = G - Math.sin(k * Math.PI) * 70; }
+    else if (u < 4.3) x = 330;
+    else { x = lerp(330, 700, seg(u, 4.3, 6.0)); ph = u * 12; }
+    const f = stick(x, y, ph, { c: '#111', w: 9, stride: ph ? 0.6 : 0, hands: u > 2.5 && u < 4.3 ? [[6 * B + 30 + 40 * lerp(-0.6, 0.6, pull), G - B - 50], [6 * B + 20, G - B - 40]] : null });
+    ctx.fillStyle = '#f2f2f2'; ctx.fillRect(f.head[0] - 30, f.head[1] - 34, 60, 60); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(f.head[0] - 30, f.head[1] - 34, 60, 60);
+    ctx.fillStyle = '#111'; ctx.fillRect(f.head[0] + 2, f.head[1] - 14, 9, 9); ctx.fillRect(f.head[0] + 18, f.head[1] - 14, 9, 9); ctx.fillRect(f.head[0] - 26, f.head[1] - 40, 14, 8); ctx.fillRect(f.head[0] - 8, f.head[1] - 42, 14, 8);
+  }
+  // ---------- 5. Paper Stop-Motion: stepped at 12 fps, a paper flower ----------
+  function paper(u) {
+    u = Math.floor(u * 12) / 12;                                  // stepped frame-to-frame movement
+    const layer = (fill, path, sh) => { ctx.save(); ctx.shadowColor = 'rgba(60,40,20,0.35)'; ctx.shadowBlur = sh || 14; ctx.shadowOffsetY = 6; ctx.fillStyle = fill; ctx.beginPath(); path(); ctx.fill(); ctx.restore(); };
+    ctx.fillStyle = '#e8d9b5'; ctx.fillRect(0, 0, PW, PH);
+    layer('#c9b48a', () => { ctx.moveTo(0, 360); for (let x = 0; x <= PW; x += 60) ctx.lineTo(x, 330 + Math.sin(x * 0.012) * 40); ctx.lineTo(PW, PH); ctx.lineTo(0, PH); });
+    layer('#8fa36a', () => { ctx.moveTo(0, 470); for (let x = 0; x <= PW; x += 60) ctx.lineTo(x, 460 + Math.sin(x * 0.02 + 1) * 24); ctx.lineTo(PW, PH); ctx.lineTo(0, PH); });
+    layer('#f4ecd8', () => ctx.arc(780, 130, 54, 0, Math.PI * 2), 8);
+    // paper flower in a pot; it unfolds after watering
+    const bloom = seg(u, 3.4, 5.0);
+    layer('#b4573e', () => { ctx.moveTo(600, 560); ctx.lineTo(700, 560); ctx.lineTo(685, 630); ctx.lineTo(615, 630); });
+    line([[650, 560], [650, 560 - 160 * Math.max(0.2, bloom)]], 8, '#4f7f3a');
+    if (bloom > 0) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; layer('#e6a33a', () => ctx.ellipse(650 + Math.cos(a) * 30 * bloom, 400 + (1 - bloom) * 128 + Math.sin(a) * 30 * bloom, 24 * bloom, 12 * bloom, a, 0, Math.PI * 2), 6); }
+    // puppet: flat parts joined by brass split pins, tipping a paper can
+    const px = 430, G = 630, tilt = ease(seg(u, 1.6, 2.4)) * (1 - ease(seg(u, 3.6, 4.2)));
+    layer('#5b7fa6', () => rr(px - 45, G - 250, 90, 150, 20));
+    layer('#5b7fa6', () => { ctx.rect(px - 40, G - 110, 30, 110); ctx.rect(px + 10, G - 110, 30, 110); });
+    layer('#f0e6d0', () => ctx.arc(px, G - 300, 52, 0, Math.PI * 2));
+    disc(px + 16, G - 306, 6, '#2a1a12'); disc(px + 36, G - 306, 6, '#2a1a12');
+    ctx.save(); ctx.translate(px + 30, G - 230); ctx.rotate(-1.1 + 0.4 * tilt);
+    layer('#4c6f94', () => rr(-14, -10, 120, 28, 12));
+    ctx.translate(110, 4); ctx.rotate(1.1 - 0.4 * tilt + tilt * 0.9);
+    layer('#8a8f96', () => { rr(-20, -30, 70, 60, 8); ctx.moveTo(48, -10); ctx.lineTo(100, -40); ctx.lineTo(104, -30); ctx.lineTo(50, 6); });
+    ctx.restore();
+    if (tilt > 0.6) for (let i = 0; i < 6; i++) { const d = ((u * 3 + i / 6) % 1); layer('#7fb8d4', () => ctx.ellipse(600 + d * 30, 470 + d * 80, 6, 10, 0, 0, Math.PI * 2), 4); }
+    [[px + 30, G - 230], [px - 24, G - 110], [px + 24, G - 110]].forEach(([a, b]) => disc(a, b, 7, '#c9a141'));
+  }
+
+  const LOOKS = [
+    { name: 'Classic Ink (dark)', draw: inkDark, accent: '#29c6e8',
+      style: 'Flat two-dimensional line animation on one uniform, pure black canvas ... clean white outlines ... up to three saturated accent colours.',
+      shot: '[0-3s] The figure walks to the wall and pushes. [3-6s] The wall tips over and becomes a bridge.' },
+    { name: 'Rubber Hose 1930s', draw: rubberHose, accent: '#c86a52',
+      style: 'An early hand-inked theatrical cartoon look: one thin-line stick hero performing springy, elastic comedy ...',
+      shot: '[0-3s] Walks in with planted steps. [3-6s] The umbrella springs open, flips inside out; a take.' },
+    { name: 'Amber Noir', draw: amberNoir, accent: '#ffb048',
+      style: 'Illustrated cinematic animation lit by warm amber practical lights against deep blue-black shadow.',
+      shot: '[0-3s] Slow push under the street lamp. [3-6s] A second shadow reaches the wall first.' },
+    { name: 'Voxel Sandbox', draw: voxel, accent: '#5fb043',
+      style: 'A block-built game-like world made of crisp cubic voxels with clean pixel-sharp textures ...',
+      shot: '[0-3s] Runs and lands beside the lever. [3-6s] Pulls it; the bridge slides out; crosses.' },
+    { name: 'Paper Stop-Motion', draw: paper, accent: '#e6a33a',
+      style: 'Stop-motion animation of a tabletop diorama built from matte coloured cardstock ...',
+      shot: '[0-3s] The puppet tips a paper can. [3-6s] A paper flower unfolds.' },
+  ];
+  const CARD0 = 4.5, CARD_LEN = 6.5, END0 = CARD0 + CARD_LEN * LOOKS.length;   // 37.0
+
+  let BOXES = [];
+  function text(s, x, y, size, color, weight = 700, family = '"DejaVu Sans", Arial, sans-serif', align = 'left') {
+    ctx.font = `${weight} ${size}px ${family}`; ctx.textAlign = align; ctx.textBaseline = 'top'; ctx.fillStyle = color;
+    ctx.fillText(s, x, y); const w = ctx.measureText(s).width;
+    BOXES.push({ text: s, x: align === 'center' ? x - w / 2 : x, y, w, h: size * 1.2 }); ctx.textAlign = 'left';
+  }
+  function wrap(s, maxW, size, weight, family) {
+    ctx.font = `${weight} ${size}px ${family}`; const words = s.split(' '), out = []; let cur = '';
+    for (const w of words) { const tr = cur ? cur + ' ' + w : w; if (ctx.measureText(tr).width > maxW && cur) { out.push(cur); cur = w; } else cur = tr; }
+    if (cur) out.push(cur); return out;
+  }
+  const MONO = '"DejaVu Sans Mono", monospace';
+  function panel(i, u, x, y, sc, withFooter) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+    ctx.beginPath(); ctx.rect(0, 0, PW, PH); ctx.clip();
+    LOOKS[i].draw(u);
+    ctx.restore();
+    ctx.strokeStyle = '#f2ede2'; ctx.lineWidth = 6 * Math.max(0.5, sc); ctx.strokeRect(x, y, PW * sc, PH * sc);
+    if (withFooter) {
+      ctx.fillStyle = 'rgba(10,10,12,0.78)'; ctx.fillRect(x, y + PH * sc - 52, PW * sc, 52);
+      text('CODE-DRAWN ILLUSTRATION, NOT MODEL OUTPUT', x + 22, y + PH * sc - 40, 24, '#ffd27a', 700);
+    }
+  }
+  function card(i, t) {
+    const u = t - (CARD0 + i * CARD_LEN), L = LOOKS[i];
+    const inK = easeOut(seg(u, 0, 0.5)), outK = ease(seg(u, CARD_LEN - 0.4, CARD_LEN));
+    const dx = (1 - inK) * 260 - outK * 260, a = Math.min(inK, 1 - outK);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(dx, 0);
+    panel(i, u, 96, 110, 1, true);
+    const tx = 1110, tw = 700;
+    text(`LOOK ${i + 1} OF 10`, tx, 112, 26, L.accent, 700, MONO);
+    text(L.name, tx, 150, 58, '#f2ede2', 800);
+    const st = seg(u, 1.0, 1.3), sh = seg(u, 2.6, 2.9);
+    if (st > 0) {
+      ctx.globalAlpha = a * st;
+      text('STYLE BLOCK (frozen, excerpt)', tx, 260, 24, L.accent, 700, MONO);
+      wrap('"' + L.style + '"', tw, 30, 400, '"DejaVu Serif", Georgia, serif').slice(0, 5).forEach((ln, k) => text(ln, tx, 300 + k * 42, 30, '#e9e3d6', 400, '"DejaVu Serif", Georgia, serif'));
+    }
+    if (sh > 0) {
+      ctx.globalAlpha = a * sh;
+      text('SHOT PROMPT (timed action, excerpt)', tx, 540, 24, L.accent, 700, MONO);
+      wrap(L.shot, tw, 28, 400, MONO).slice(0, 5).forEach((ln, k) => text(ln, tx, 580 + k * 40, 28, '#e9e3d6', 400, MONO));
+    }
+    ctx.restore();
+  }
+  function grid(t, k) {
+    // five small live cards in a row
+    const sc = 0.33, w = PW * sc, gap = 26, x0 = (W - (5 * w + 4 * gap)) / 2;
+    LOOKS.forEach((L, i) => {
+      const d = easeOut(seg(k, i * 0.12, i * 0.12 + 0.5));
+      if (d <= 0) return;
+      ctx.save(); ctx.globalAlpha = d; panel(i, (t * 1.0 + i * 1.3) % CARD_LEN, x0 + i * (w + gap), 360 + (1 - d) * 80, sc, false); ctx.restore();
+    });
+  }
+  function hook(t) {
+    grid(t, seg(t, 0.2, 1.6));
+    const k = easeOut(seg(t, 0.4, 0.9));
+    ctx.globalAlpha = k; text('Five looks from one prompt kit', W / 2, 150, 72, '#f2ede2', 800, '"DejaVu Sans", Arial, sans-serif', 'center');
+    const st = back(seg(t, 1.8, 2.2));
+    if (t > 1.8) {
+      ctx.save(); ctx.globalAlpha = 1; ctx.translate(W / 2, 690); ctx.scale(st, st); ctx.rotate(-0.025);
+      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 6; ctx.strokeRect(-700, -44, 1400, 96);
+      ctx.restore();
+      text('ILLUSTRATIONS ONLY. REAL OUTPUT NEEDS A VIDEO MODEL.', W / 2, 668, 40, '#ffd27a', 800, '"DejaVu Sans", Arial, sans-serif', 'center');
+    }
+    ctx.globalAlpha = 1;
+  }
+  function ending(t) {
+    const k = seg(t, END0, END0 + 1.2);
+    grid(t, k);
+    ctx.globalAlpha = easeOut(seg(t, END0 + 0.5, END0 + 1.0));
+    text('Style block + character card + timed shot', W / 2, 150, 60, '#f2ede2', 800, '"DejaVu Sans", Arial, sans-serif', 'center');
+    ctx.globalAlpha = easeOut(seg(t, END0 + 1.4, END0 + 1.9));
+    text('Real output needs a video model and credits.', W / 2, 676, 46, '#ffd27a', 800, '"DejaVu Sans", Arial, sans-serif', 'center');
+    ctx.globalAlpha = 1;
+  }
+
+  const EVENTS = [];
+  {
+    const E = (t, sfx, db) => EVENTS.push({ t: +t.toFixed(3), sfx, gain_db: db });
+    for (let i = 0; i < 5; i++) E(0.2 + i * 0.12, 'tick', -14);
+    E(0.4, 'whoosh', -12); E(1.8, 'thud', -8);
+    LOOKS.forEach((L, i) => { const c = CARD0 + i * CARD_LEN; E(c, 'whoosh', -12); E(c + 1.0, 'paper', -14); E(c + 2.6, 'click', -12); });
+    E(CARD0 + 3.6, 'pop', -10);                           // ink: wall becomes bridge
+    E(CARD0 + CARD_LEN + 2.4, 'pop', -8); E(CARD0 + CARD_LEN + 3.6, 'whoosh', -10);   // umbrella opens, flips
+    E(CARD0 + 2 * CARD_LEN + 2.4, 'riser', -14);          // noir: the shadow
+    E(CARD0 + 3 * CARD_LEN + 2.7, 'click', -8); for (let i = 0; i < 3; i++) E(CARD0 + 3 * CARD_LEN + 3.2 + i * 0.3, 'tick', -10);
+    E(CARD0 + 4 * CARD_LEN + 3.4, 'chime', -10);         // paper flower
+    E(END0, 'swell', -12); E(END0 + 1.4, 'thud', -10);
+  }
+
+  function renderAt(t) {
+    t = clamp(t, 0, DURATION - 1e-6);
+    BOXES = [];
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1d1b22'); bg.addColorStop(1, '#0e0d12');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (t < CARD0) hook(t);
+    else if (t < END0) card(Math.min(LOOKS.length - 1, Math.floor((t - CARD0) / CARD_LEN)), t);
+    else ending(t);
+    const f = Math.max(1 - seg(t, 0, 0.3), seg(t, DURATION - 0.6, DURATION));
+    if (f > 0) { ctx.globalAlpha = 1; ctx.fillStyle = `rgba(14,13,18,${f})`; ctx.fillRect(0, 0, W, H); }
+  }
+  function texts(t) { renderAt(t); return BOXES.slice(); }
+  const ready = (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => true);
+  window.__scene = { duration: DURATION, fps: FPS, width: W, height: H, renderAt, ready, events: EVENTS, texts };
+  if (!CAPTURE) { let t0 = null; const loop = ts => { if (t0 === null) t0 = ts; renderAt(((ts - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; ready.then(() => requestAnimationFrame(loop)); }
+  else ready.then(() => renderAt(0));
+})();
+</script>
+</body>
+</html>
